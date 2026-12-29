@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEMPO</title>
+<style>
+@font-face { font-family: Gabarito; font-weight: 700; src: url(data:font/woff2;base64,{{Gabarito-Bold}}) format("woff2"); }
+@font-face { font-family: Figtree; font-weight: 500; src: url(data:font/woff2;base64,{{Figtree-Medium}}) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 400; src: url(data:font/woff2;base64,{{DMMono-Regular}}) format("woff2"); }
+:root {
+  --surface: #0b0e11; --raised: #161b20; --line: #2a3238; --ink: #eef1ef; --muted: #b5c0ba; --subtle: #8a9690;
+  --signal: #00c48c; --amber: #ffb21e; --red: #ff5a4e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+body { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--surface); color: var(--ink);
+  font: 500 14px/1.4 Figtree, system-ui, sans-serif; overflow: hidden; }
+header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; flex-wrap: wrap; }
+header svg { height: 30px; width: auto; }
+h1 { font: 700 18px/1.2 Gabarito, sans-serif; }
+.badge { padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 12px; }
+.legend { display: flex; gap: 14px; margin-left: auto; color: var(--muted); font-size: 13px; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 7px; border-radius: 9px; }
+main { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--line); min-height: 0;
+  border-block: 1px solid var(--line); }
+.panel { position: relative; background: var(--surface); min-width: 0; min-height: 0; overflow: hidden; }
+.panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.panel canvas:active { cursor: grabbing; }
+.info { position: absolute; left: 16px; top: 14px; padding: 12px 16px; border-radius: 14px; pointer-events: none;
+  background: rgb(22 27 32 / .9); }
+.info h2 { font: 700 20px/1.2 Gabarito, sans-serif; display: flex; align-items: center; gap: 10px; }
+.info h2 svg { width: 26px; height: 4px; overflow: visible; }
+.info dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin-top: 8px; align-items: baseline; }
+.info dt { color: var(--muted); font-size: 13px; }
+.info dd { font: 400 15px/1.4 "DM Mono", monospace; text-align: right; }
+footer { padding: 12px 20px 14px; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; align-items: center; }
+.controls { display: flex; align-items: center; gap: 12px; }
+button { font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; border-radius: 99px; }
+button:focus-visible, #timeline:focus-visible { outline: 2px solid #3ddba6; outline-offset: 2px; }
+#play { width: 44px; height: 44px; background: var(--signal); color: #12161a; display: grid; place-items: center; }
+#play svg { width: 18px; height: 18px; fill: currentColor; }
+#clock { font: 400 18px/1 "DM Mono", monospace; min-width: 62px; }
+.choice { display: flex; background: var(--raised); border-radius: 99px; padding: 3px; }
+.choice button { padding: 6px 11px; color: var(--muted); font-size: 13px; }
+.choice button[aria-pressed=true] { background: var(--line); color: var(--ink); }
+#timeline { position: relative; height: 72px; cursor: pointer; border-radius: 10px; }
+#timeline canvas { width: 100%; height: 100%; display: block; }
+.note { grid-column: 1 / -1; color: var(--subtle); font-size: 12px; }
+@media (max-width: 900px) {
+  main { grid-auto-flow: row; grid-auto-rows: 1fr; grid-auto-columns: auto; }
+  footer { grid-template-columns: 1fr; }
+  .controls { flex-wrap: wrap; }
+  .legend { margin-left: 0; }
+  .info { left: 8px; top: 8px; padding: 8px 12px; }
+}
+</style>
+</head>
+<body>
+<header>
+  {{logo}}
+  <h1 id="title"></h1>
+  <span class="badge">Données simulées</span>
+  <div class="legend">
+    <span><i style="background:var(--red)"></i>À l’arrêt</span>
+    <span><i style="background:var(--amber)"></i>Au ralenti</span>
+    <span><i style="background:var(--signal)"></i>Roule</span>
+    <span><i style="background:var(--ink);width:7px"></i>Piéton</span>
+  </div>
+</header>
+<main id="panels"></main>
+<footer>
+  <div class="controls">
+    <button id="play" aria-label="Lecture"></button>
+    <span id="clock"></span>
+    <div class="choice" id="rate" role="group" aria-label="Vitesse"></div>
+    <div class="choice" id="view" role="group" aria-label="Affichage"></div>
+    <div class="choice"><button id="fit">Recentrer</button></div>
+  </div>
+  <div id="timeline" tabindex="0" role="slider" aria-label="Moment affiché, avec le nombre de véhicules à l’arrêt">
+    <canvas></canvas>
+  </div>
+  <p class="note" id="note"></p>
+</footer>
+<script id="data" type="application/json">{{data}}</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const { scene } = DATA;
+const COLOR = { road: "#2f383f", edge: "#1b2126", mark: "#5a6870", name: "#8a9690",
+                stopped: "#ff5a4e", slow: "#ffb21e", moving: "#00c48c", walker: "#eef1ef" };
+const LIGHT = ["#ff5a4e", "#00c48c", "#ffb21e"]; // red, green, yellow
+const LANE = 3.2;
+const TYPES = { uid: Uint32Array, element: Uint16Array, position: Uint16Array, speed: Uint8Array, length: Uint8Array,
+                crosswalk: Uint16Array, walked: Uint8Array, light: Uint8Array, stats: Float32Array };
+const DASHES = [[], [7, 5], [2, 4], [12, 4, 2, 4]];
+const $ = (id) => document.getElementById(id);
+
+// -- Data -------------------------------------------------------------------------------------
+
+async function unpack(text, Type) {
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Type(await new Response(stream).arrayBuffer());
+}
+
+async function load(recording) {
+  const out = { label: recording.label, frames: recording.vehicles.length };
+  await Promise.all(Object.entries(recording.data).map(async ([k, v]) => { out[k] = await unpack(v, TYPES[k]); }));
+  const starts = (sizes) => sizes.reduce((all, n) => (all.push(all.at(-1) + n), all), [0]);
+  out.vehicles = starts(recording.vehicles);
+  out.walkers = starts(recording.walkers);
+  out.groups = out.light.length / out.frames;
+  return out;
+}
+
+/** Adds to a polyline what is needed to find a point at a given distance. */
+function measured(shape) {
+  const at = [0];
+  for (let i = 1; i < shape.length; i++) {
+    at.push(at[i - 1] + Math.hypot(shape[i][0] - shape[i - 1][0], shape[i][1] - shape[i - 1][1]));
+  }
+  return { shape, at, size: at.at(-1) };
+}
+for (const e of scene.elements) Object.assign(e, measured(e.shape));
+const box = scene.streets.flatMap((s) => s.shape).reduce(
+  ([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)],
+  [Infinity, Infinity, -Infinity, -Infinity]);
+
+/** Point and heading at ``position`` metres of the simulated length, which may differ from the drawn one. */
+function place(e, position) {
+  const d = position / e.length * e.size;
+  let i = 1;
+  while (i < e.at.length - 1 && e.at[i] < d) i++;
+  const [x0, y0] = e.shape[i - 1], [x1, y1] = e.shape[i];
+  const part = (d - e.at[i - 1]) / Math.max(e.at[i] - e.at[i - 1], 1e-6);
+  return [x0 + (x1 - x0) * part, y0 + (y1 - y0) * part, Math.atan2(y1 - y0, x1 - x0)];
+}
+
+// -- State ------------------------------------------------------------------------------------
+
+const state = { time: 0, playing: false, rate: 5, view: "cars", camera: null };
+let recordings = [], panels = [], frames = 0, step = 1;
+
+/** Vehicles at a moment between two frames: position, colour and length. */
+function vehicles(r, frame, part) {
+  const next = new Map();
+  if (part > 0) for (let i = r.vehicles[frame + 1]; i < r.vehicles[frame + 2]; i++) next.set(r.uid[i], i);
+  const out = [];
+  for (let i = r.vehicles[frame]; i < r.vehicles[frame + 1]; i++) {
+    const a = scene.elements[r.element[i]], from = r.position[i] / 10, j = next.get(r.uid[i]);
+    let spot;
+    if (j === undefined) {
+      spot = place(a, from);
+    } else {
+      const b = scene.elements[r.element[j]], to = r.position[j] / 10;
+      if (a === b) {
+        spot = place(a, from + (to - from) * part);
+      } else if (a.street !== undefined && a.street === b.street) { // lane change
+        const p = place(a, from), q = place(b, to);
+        spot = [p[0] + (q[0] - p[0]) * part, p[1] + (q[1] - p[1]) * part, p[2]];
+      } else {
+        const left = a.length - from, done = (left + to) * part;
+        spot = done < left ? place(a, from + done) : place(b, done - left);
+      }
+    }
+    out.push([spot[0], spot[1], spot[2], r.length[i] / 10, r.speed[i] / 10, a.street]);
+  }
+  return out;
+}
+
+const shade = (speed) => speed < 1 ? COLOR.stopped : speed < 5 ? COLOR.slow : COLOR.moving;
+
+// -- Drawing ----------------------------------------------------------------------------------
+
+function trace(g, shape) {
+  g.beginPath();
+  shape.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+}
+
+function fit(canvas) {
+  const [a, b, c, d] = box, w = canvas.clientWidth, info = canvas.nextElementSibling.offsetHeight + 14;
+  const free = canvas.clientHeight - info, zoom = 0.94 * Math.min(w / (c - a), free / (d - b));
+  return { x: (a + c) / 2, y: (b + d) / 2 + info / 2 / zoom, zoom }; // under the figures
+}
+
+function draw(panel) {
+  const { canvas, g, recording: r } = panel, ratio = devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight, cam = state.camera;
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+    canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+  }
+  const z = cam.zoom * ratio, pixel = 1 / cam.zoom;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.setTransform(z, 0, 0, -z, canvas.width / 2 - cam.x * z, canvas.height / 2 + cam.y * z);
+  const last = r.frames - 1, exact = Math.min(state.time / step, last), frame = Math.floor(exact);
+  const cars = vehicles(r, frame, frame < last ? exact - frame : 0);
+
+  // Streets.
+  g.lineCap = "round"; g.lineJoin = "round";
+  g.strokeStyle = COLOR.road; g.lineWidth = 1.5 * LANE; // fills the middle of junctions
+  for (const e of scene.elements) if (e.street === undefined) { trace(g, e.shape); g.stroke(); }
+  g.lineCap = "butt";
+  const flow = state.view === "flow" ? fluidity(cars) : null;
+  scene.streets.forEach((s, k) => {
+    g.lineWidth = Math.max(s.lanes * LANE, 1.5 * pixel);
+    g.strokeStyle = COLOR.road;
+    trace(g, s.shape); g.stroke();
+    if (flow?.[k]) { g.globalAlpha = 0.85; g.strokeStyle = flow[k]; g.stroke(); g.globalAlpha = 1; }
+  });
+  if (cam.zoom > 2) {
+    g.strokeStyle = COLOR.mark; g.lineWidth = 0.15; g.setLineDash([3, 4]);
+    for (let i = 1; i < scene.elements.length; i++) {
+      const a = scene.elements[i - 1], b = scene.elements[i];
+      if (a.street === undefined || a.street !== b.street) continue;
+      trace(g, a.shape.map(([x, y], n) => [(x + b.shape[n][0]) / 2, (y + b.shape[n][1]) / 2])); g.stroke();
+    }
+    g.setLineDash([]);
+  }
+
+  // Crosswalks and pedestrians.
+  const near = cam.zoom > 1.6;
+  const across = scene.crosswalks.map(({ at: [[x0, y0], [x1, y1]] }) => {
+    const n = Math.hypot(x1 - x0, y1 - y0) || 1, u = (x1 - x0) / n, v = (y1 - y0) / n;
+    return { x: x1 + 2.5 * u, y: y1 + 2.5 * v, u: -v, v: u };
+  });
+  if (near) {
+    g.strokeStyle = COLOR.mark; g.setLineDash([0.5, 0.5]); g.lineWidth = 2.4;
+    scene.crosswalks.forEach((c, k) => {
+      const p = across[k], start = -c.lanes * LANE / 2;
+      g.beginPath(); g.moveTo(p.x + p.u * start, p.y + p.v * start);
+      g.lineTo(p.x + p.u * (start + c.length), p.y + p.v * (start + c.length)); g.stroke();
+    });
+    g.setLineDash([]);
+    g.fillStyle = COLOR.walker;
+    const queued = {};
+    for (let i = r.walkers[frame]; i < r.walkers[frame + 1]; i++) {
+      const k = r.crosswalk[i], c = scene.crosswalks[k], p = across[k], walked = r.walked[i] / 5 - 1;
+      const side = i % 2 ? 1 : -1, half = c.length / 2, middle = half - c.lanes * LANE / 2;
+      let along = side * (walked - half), aside = (i % 3 - 1) * 0.7;
+      if (walked < 0) {
+        const n = queued[k] = (queued[k] ?? -1) + 1;
+        along = -side * (half + 1 + Math.floor(n / 4) * 0.8); aside = (n % 4 - 1.5) * 0.7;
+      }
+      along += middle;
+      g.beginPath();
+      g.arc(p.x + p.u * along - p.v * aside, p.y + p.v * along + p.u * aside, Math.max(0.35, 1.4 * pixel), 0, 7);
+      g.fill();
+    }
+  }
+
+  // Vehicles.
+  if (!flow) {
+    const wide = Math.max(1.9, 2.4 * pixel);
+    for (const [x, y, angle, length, speed] of cars) {
+      const long = Math.max(length, 4 * pixel);
+      g.save(); g.translate(x, y); g.rotate(angle); g.fillStyle = shade(speed);
+      g.beginPath(); g.roundRect(-long, -wide / 2, long, wide, wide / 3); g.fill(); g.restore();
+    }
+  }
+
+  // Lights, on the stop line of every lane.
+  const size = Math.max(0.5, Math.min(1.3, 2 * pixel));
+  for (const { at: [[x0, y0], [x, y]], group } of scene.lights) {
+    const n = Math.hypot(x - x0, y - y0) || 1, u = (x - x0) / n, v = (y - y0) / n;
+    g.strokeStyle = LIGHT[r.light[frame * r.groups + group]]; g.lineWidth = size;
+    g.beginPath(); g.moveTo(x - v * 1.5, y + u * 1.5); g.lineTo(x + v * 1.5, y - u * 1.5); g.stroke();
+  }
+
+  names(g, w, h, ratio, cam);
+  panel.show(r.stats.subarray(frame * 4, frame * 4 + 4));
+}
+
+/** Colour of every street that carries vehicles, from their mean speed. */
+function fluidity(cars) {
+  const sum = {}, count = {};
+  for (const [, , , , speed, street] of cars) {
+    if (street === undefined) continue;
+    sum[street] = (sum[street] ?? 0) + speed / scene.streets[street].speed; count[street] = (count[street] ?? 0) + 1;
+  }
+  return scene.streets.map((_, k) => {
+    if (!count[k]) return null;
+    const level = sum[k] / count[k];
+    return level < 0.25 ? COLOR.stopped : level < 0.6 ? COLOR.slow : COLOR.moving;
+  });
+}
+
+function names(g, w, h, ratio, cam) {
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  g.font = "500 12px Figtree, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  g.lineWidth = 4; g.strokeStyle = "#0b0e11"; g.fillStyle = COLOR.name;
+  const used = [];
+  for (const s of labels) {
+    if (!s.main && cam.zoom < 1.4) continue;
+    const m = Math.floor((s.shape.length - 1) / 2), [x0, y0] = s.shape[m], [x1, y1] = s.shape[m + 1];
+    const off = s.lanes * LANE / 2 + 9 / cam.zoom, n = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const x = ((x0 + x1) / 2 + (y1 - y0) / n * off - cam.x) * cam.zoom + w / 2;
+    const y = h / 2 - ((y0 + y1) / 2 - (x1 - x0) / n * off - cam.y) * cam.zoom;
+    const half = g.measureText(s.name).width / 2 + 8;
+    const busy = ([a, b, size, text]) => Math.hypot(a - x, b - y) < (text === s.name ? 400 : half + size);
+    if (x < 0 || y < 0 || x > w || y > h || used.some(busy)) continue;
+    used.push([x, y, half, s.name]);
+    let angle = -Math.atan2(y1 - y0, x1 - x0);
+    if (Math.abs(angle) > Math.PI / 2) angle += Math.PI;
+    g.save(); g.translate(x, y); g.rotate(angle); g.strokeText(s.name, 0, 0); g.fillText(s.name, 0, 0); g.restore();
+  }
+}
+const labels = scene.streets.filter((s) => s.name)
+  .sort((a, b) => b.main - a.main || measured(b.shape).size - measured(a.shape).size);
+
+/** The timeline is also the chart that compares the recordings. */
+function drawTimeline() {
+  const canvas = $("timeline").firstElementChild, ratio = devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight, g = canvas.getContext("2d");
+  canvas.width = w * ratio; canvas.height = h * ratio; g.scale(ratio, ratio);
+  const top = Math.max(10, ...recordings.flatMap((r) => Array.from({ length: r.frames }, (_, i) => r.stats[i * 4 + 1])));
+  const y = (v) => h - 4 - v / top * (h - 24), x = (i) => i / Math.max(frames - 1, 1) * w;
+  g.font = "500 12px Figtree, sans-serif"; g.fillStyle = COLOR.name;
+  g.fillText(`Véhicules à l’arrêt, ${Math.round(top)} au plus`, 0, 11);
+  g.strokeStyle = "#2a3238"; g.beginPath(); g.moveTo(0, h - 3.5); g.lineTo(w, h - 3.5); g.stroke();
+  recordings.forEach((r, k) => {
+    g.strokeStyle = COLOR.walker; g.lineWidth = 1.8; g.setLineDash(DASHES[k % DASHES.length]); g.beginPath();
+    for (let i = 0; i < r.frames; i++) g.lineTo(x(i), y(r.stats[i * 4 + 1]));
+    g.stroke();
+  });
+  g.setLineDash([]);
+  const now = x(state.time / step);
+  g.strokeStyle = COLOR.moving; g.lineWidth = 2; g.beginPath(); g.moveTo(now, 16); g.lineTo(now, h); g.stroke();
+}
+
+// -- Interface --------------------------------------------------------------------------------
+
+const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const lost = (t) => t < 60 ? `${Math.round(t)} s` : `${Math.floor(t / 60)} min ${String(Math.round(t % 60) % 60).padStart(2, "0")}`;
+
+function makePanel(recording, k) {
+  const box = document.createElement("section");
+  box.className = "panel";
+  box.innerHTML = `<canvas></canvas><div class="info"><h2><svg><line x2="26" y1="2" y2="2" stroke="#eef1ef" stroke-width="2"/></svg><span></span></h2>
+    <dl><dt>À l’arrêt</dt><dd></dd><dt>Temps perdu par trajet</dt><dd></dd><dt>Trajets terminés</dt><dd></dd></dl></div>`;
+  box.querySelector("h2 span").textContent = recording.label;
+  box.querySelector("line").setAttribute("stroke-dasharray", DASHES[k % DASHES.length].join(" "));
+  if (DATA.recordings.length === 1) box.querySelector("h2 svg").remove();
+  $("panels").append(box);
+  const canvas = box.querySelector("canvas"), [stopped, delay, arrived] = box.querySelectorAll("dd");
+  const show = ([, s, d, a]) => { stopped.textContent = Math.round(s); delay.textContent = lost(d); arrived.textContent = Math.round(a); };
+  const world = (e) => {
+    const area = canvas.getBoundingClientRect(), cam = state.camera;
+    return [cam.x + (e.clientX - area.left - area.width / 2) / cam.zoom, cam.y - (e.clientY - area.top - area.height / 2) / cam.zoom];
+  };
+  const zoom = (e, factor) => {
+    const [x, y] = world(e), cam = state.camera, z = Math.min(40, Math.max(0.2, cam.zoom * factor)), f = cam.zoom / z;
+    state.camera = { x: x + (cam.x - x) * f, y: y + (cam.y - y) * f, zoom: z };
+    redraw();
+  };
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(e, Math.exp(-e.deltaY * 0.002)); }, { passive: false });
+  canvas.addEventListener("dblclick", (e) => zoom(e, 2));
+  const fingers = new Map();
+  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); });
+  for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => fingers.delete(e.pointerId));
+  canvas.addEventListener("pointermove", (e) => {
+    const before = fingers.get(e.pointerId);
+    if (!before) return;
+    if (fingers.size === 2) {
+      const other = [...fingers.values()].find((f) => f.pointerId !== e.pointerId);
+      const gap = (p) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY);
+      zoom(other, gap(e) / Math.max(gap(before), 1));
+    } else {
+      state.camera.x -= (e.clientX - before.clientX) / state.camera.zoom;
+      state.camera.y += (e.clientY - before.clientY) / state.camera.zoom;
+      redraw();
+    }
+    fingers.set(e.pointerId, e);
+  });
+  return { canvas, g: canvas.getContext("2d"), recording, show };
+}
+
+function choice(id, options, key) {
+  for (const [value, text] of options) {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = () => { state[key] = value; mark(); redraw(); };
+    b.dataset.value = value;
+    $(id).append(b);
+  }
+  const mark = () => { for (const b of $(id).children) b.setAttribute("aria-pressed", b.dataset.value === String(state[key])); };
+  mark();
+}
+
+function redraw() {
+  panels.forEach(draw);
+  drawTimeline();
+  $("clock").textContent = clock(state.time + recordings[0].stats[0]);
+  $("timeline").setAttribute("aria-valuenow", Math.round(state.time));
+  $("timeline").setAttribute("aria-valuetext", clock(state.time));
+}
+
+function play(on) {
+  if (on && state.time >= (frames - 1) * step) state.time = 0;
+  state.playing = on;
+  $("play").innerHTML = on ? '<svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg>'
+                           : '<svg viewBox="0 0 18 18"><path d="M4 1.5v15l12-7.5z"/></svg>';
+  $("play").setAttribute("aria-label", on ? "Pause" : "Lecture");
+  if (on) { let before = performance.now(); requestAnimationFrame(function tick(now) {
+    if (!state.playing) return;
+    seek(state.time + Math.min(now - before, 100) / 1000 * state.rate);
+    before = now;
+    if (state.time >= (frames - 1) * step) play(false); else requestAnimationFrame(tick);
+  }); }
+}
+
+function seek(time) { state.time = Math.max(0, Math.min(time, (frames - 1) * step)); redraw(); }
+
+async function start() {
+  recordings = await Promise.all(DATA.recordings.map(load));
+  frames = Math.min(...recordings.map((r) => r.frames));
+  step = frames > 1 ? recordings[0].stats[4] - recordings[0].stats[0] : 1;
+  document.title = `${DATA.title} · TEMPO`;
+  $("title").textContent = DATA.title;
+  $("note").textContent = DATA.note;
+  panels = recordings.map(makePanel);
+  state.camera = fit(panels[0].canvas);
+  choice("rate", [[1, "×1"], [5, "×5"], [15, "×15"], [60, "×60"]], "rate");
+  choice("view", [["cars", "Véhicules"], ["flow", "Fluidité"]], "view");
+  $("play").onclick = () => play(!state.playing);
+  $("fit").onclick = () => { state.camera = fit(panels[0].canvas); redraw(); };
+  const line = $("timeline"), scrub = (e) => {
+    const area = line.getBoundingClientRect();
+    seek((e.clientX - area.left) / area.width * (frames - 1) * step);
+  };
+  line.setAttribute("aria-valuemin", 0); line.setAttribute("aria-valuemax", Math.round((frames - 1) * step));
+  line.onpointerdown = (e) => { line.setPointerCapture(e.pointerId); scrub(e); };
+  line.onpointermove = (e) => { if (e.buttons) scrub(e); };
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); play(!state.playing); }
+    if (e.code === "ArrowRight") seek(state.time + 10 * step);
+    if (e.code === "ArrowLeft") seek(state.time - 10 * step);
+  });
+  addEventListener("resize", redraw);
+  await document.fonts.ready;
+  play(false);
+  redraw();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) play(true);
+}
+start();
+</script>
+</body>
+</html>

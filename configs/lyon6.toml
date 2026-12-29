@@ -1,0 +1,8 @@
+# Lyon 6e, between the Rhône, rue Garibaldi, rue Duquesne and rue de Sèze. No tram.
+name = "lyon6"
+bbox = [45.7672, 4.8405, 45.7735, 4.8520] # south, west, north, east
+hours = [8, 12, 18]
+plan_hours = [8] # the plan stays the one of the morning peak, as in a city nobody retunes
+
+[plans]
+cycle = 90.0 # s, the best of 70, 80, 90 and 100 in simulation
