@@ -1,0 +1,15 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "river",
+    "cols": 6,
+    "rows": 4,
+    "signalized_ratio": 0.6
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 600,
+    "profile": "steady"
+  }
+}

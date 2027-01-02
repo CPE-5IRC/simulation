@@ -1,0 +1,15 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "radial",
+    "arms": 5,
+    "rings": 3,
+    "signalized_ratio": 0.7
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 600,
+    "profile": "steady"
+  }
+}

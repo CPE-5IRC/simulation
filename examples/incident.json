@@ -1,0 +1,41 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "irregular",
+    "intersections": 25,
+    "signalized_ratio": 0.75,
+    "one_way_ratio": 0.2,
+    "turning_lanes": true,
+    "max_lanes": 3,
+    "pedestrian_crossings": true
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "load": 0.85,
+    "profile": "morning",
+    "zone_seed": 42,
+    "pedestrians_per_hour": 240,
+    "district_walk_share": 0.6,
+    "driver_mix": {
+      "cautious": 20,
+      "regular": 65,
+      "brisk": 15
+    },
+    "incidents": [
+      {
+        "type": "closure",
+        "lane": "n2x3_n2x2_2",
+        "begin_s": 300,
+        "end_s": 540
+      },
+      {
+        "type": "slowdown",
+        "lane": "n2x2_n2x1_2",
+        "begin_s": 270,
+        "end_s": 570,
+        "speed_kmh": 15
+      }
+    ]
+  }
+}

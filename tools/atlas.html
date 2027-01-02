@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo · Atlas du trafic</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141e;color:#edf5f5;font:15px/1.5 "Segoe UI",sans-serif}main{max-width:1450px;margin:auto;padding:20px 3vw}header,.bar,.title,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:16px}b{letter-spacing:2px;color:#67edd1}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}small,p{color:#acbdcf}button,select{cursor:pointer;background:#192a3b;color:inherit;border:1px solid #354759;padding:8px 13px;border-radius:8px;font:inherit}button:hover,select:hover{border-color:#6edde1}.layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:22px}nav{display:flex;flex-direction:column;gap:4px}nav button{background:none;border-color:transparent;text-align:left;display:flex;align-items:center;gap:10px;padding:4px 8px}nav button.active,#play{color:#09262a;background:#69e3cb}nav canvas{width:53px;height:40px;background:#102234;border-radius:4px}.title{justify-content:space-between;margin-bottom:10px}#stage{display:block;width:100%;height:clamp(335px,53vh,740px);cursor:grab;touch-action:none}.map{background:#101f2d;border:1px solid #2a4054;border-radius:14px;overflow:hidden}.controls{border-top:1px solid #2a4054;padding:10px 15px}input{flex:1;min-width:80px;accent-color:#69e3cb}.bar{font-size:13px;color:#bfd0de;margin:10px 0 16px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.num,time,table{font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:7px;border-bottom:1px solid #243544}th{font-weight:500;color:#9eb3c5}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}#meta{font-size:14px;color:#adbecf}#play{min-width:94px}#count{margin-left:auto}footer{margin-top:16px;font-size:13px;color:#91acbf}@media(max-width:850px){.layout{display:block}nav{flex-direction:row;overflow:auto;margin-bottom:16px}nav button{white-space:nowrap}nav canvas{display:none}#count{margin:0}main{padding:12px}}
+</style>
+<main><header><div><b>TEMPO</b>　 Atlas du trafic</div><small>SUMO · Pilote réactif · Réseaux synthétiques</small></header>
+<div class="layout"><nav id="nav" aria-label="Réseaux"></nav><section><div class="title"><div><h1 id="name"></h1><div id="meta"></div></div><div><select id="level" aria-label="Situation de trafic"></select> <button id="minus" aria-label="Réduire">−</button> <button id="fit">Recentrer</button> <button id="plus" aria-label="Agrandir">+</button></div></div>
+<div class="map"><canvas id="stage" aria-label="Simulation de trafic"></canvas>
+<div class="controls"><button id="play">Lecture</button><time id="clock"></time><input id="seek" type="range" min="0" step="1" aria-label="Instant"><select id="speed" aria-label="Vitesse"><option value="1">×1</option><option value="4" selected>×4</option><option value="10">×10</option></select></div></div>
+<div class="bar"><span><i class="dot" style="background:#ffc16e"></i>Voitures</span><span><i class="dot" style="background:#80e5ff"></i>Piétons</span><span>🔴 🟡 🟢 Feux auto par voie</span><span id="count"></span></div>
+<h2>Demande et attente moyenne</h2><p>Lecture des 5 minutes de départs. Mesures jusqu’à évacuation ou arrêt après 30 minutes supplémentaires. Les attentes sont partielles si des trajets restent inachevés.</p>
+<div class="scroll"><table><thead><tr><th>Situation</th><th>Débit auto cible/h</th><th>Voitures</th><th>Piétons</th><th>Attente auto</th><th>Attente piéton</th><th>Inachevés</th></tr></thead><tbody id="results"></tbody></table></div>
+<footer>Vue de diagnostic complète, positions relevées toutes les 2 s. Les agents n'ont pas accès à ces positions. Molette pour zoomer, glisser pour déplacer. Vert si au moins un mouvement de la voie est ouvert. La charge forte vaut 120 % du seuil de congestion estimé avec le plan de feux fixe.</footer></section></div></main>
+<script>
+const data=/*DATA*/{}, $=id=>document.getElementById(id), map=$('stage'),seek=$('seek');
+const titles=['Nuit','Trafic courant','Commerces','Industrie','Pointe','Sortie d’école','Charge forte'];
+let current,zoom=1,dx=0,dy=0,timer=null,drag=null;
+const fmt=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:1});
+function render(canvas,k,index,mini=false){
+ const d=data[k], w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+ const ratio=window.devicePixelRatio||1;canvas.width=w*ratio;canvas.height=h*ratio;
+ const c=canvas.getContext('2d');c.scale(ratio,ratio);
+ const paths=d.roads.flatMap(x=>x[0]),xs=paths.map(p=>p[0]),ys=paths.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const scale=Math.min((w*(mini?.8:.92))/(x1-x0),(h*(mini?.8:.9))/(y1-y0))*(mini?1:zoom);
+ const pt=([x,y])=>[w/2+(x-(x0+x1)/2)*scale+(mini?0:dx),h/2-(y-(y0+y1)/2)*scale+(mini?0:dy)];
+ function path(ps){c.beginPath();ps.forEach((p,i)=>c[i?'lineTo':'moveTo'](...pt(p)))}
+ function road(ps,col,width){path(ps);c.lineWidth=width;c.strokeStyle=col;c.stroke()}
+ function dot(p,r,col){c.beginPath();c.arc(...pt(p),r,0,Math.PI*2);c.fillStyle=col;c.fill()}
+ if(!mini){c.fillStyle='#192e40';for(let i=8;i<w;i+=22)for(let j=8;j<h;j+=22)c.fillRect(i,j,1,1)}
+ if(d.river!==null)road([[d.river,-10000],[d.river,10000]],'#184460',25*scale);
+ c.lineCap='round';c.lineJoin='round';
+ if(mini){for(const [p] of d.roads)road(p,'#98c6d5',1);return}
+ for(const p of d.nodes){path(p);c.fillStyle='#415265';c.fill()}
+ for(const [p,v] of d.roads)road(p,'#758ca1',Math.max(3,3.55*scale));
+ for(const [p,v] of d.roads)road(p,v>16?'#425d75':'#35495e',Math.max(2.2,3.12*scale));
+ for(const p of d.crossings){c.setLineDash([.6*scale,.7*scale]);road(p,'#d7e3eb',Math.max(1,2.4*scale));c.setLineDash([])}
+ const [t,cars,people,lights]=d.frames[$('level').selectedIndex][index];
+ for(const p of cars)dot(p,Math.max(1.7,1.15*scale),'#ffc16e');
+ for(const p of people)dot(p,Math.max(2,.68*scale),'#80e5ff');
+ for(const [p,key,links] of d.lamps){const s=links.map(i=>lights[key][i]).join(''),r=Math.max(2.2,Math.min(5,1.45*scale));dot(p,r+1,'#06101a');dot(p,r,/[gG]/.test(s)?'#57f69f':/[yY]/.test(s)?'#ffdc5d':'#ff657d')}
+ $('clock').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+ $('count').textContent=cars.length+' voitures · '+people.length+' piétons présents';
+}
+function paint(){render(map,current,+seek.value)}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Lecture'}
+function reset(){zoom=1;dx=dy=0;paint()}
+function choose(k){stop();current=k;const d=data[k],s=d.checks[1];$('name').textContent=d.title;$('meta').textContent=s.lights+' carrefours à feux · '+s.crossings+' traversées · graine '+s.seed;
+ seek.max=d.frames[$('level').selectedIndex].length-1;seek.value=Math.floor(+seek.max*.55);
+ for(const el of $('nav').children)el.classList.toggle('active',el.dataset.key===k);
+ $('results').innerHTML=d.checks.map((r,i)=>'<tr style="color:'+(i===$('level').selectedIndex?'#69e3cb':'inherit')+'"><td>'+titles[i]+'</td><td>'+fmt(r.rate)+'</td><td>'+r.vehicles+'</td><td>'+r.pedestrians+'</td><td>'+ (r.auto_wait==null?'—':fmt(r.auto_wait)+' s')+'</td><td>'+(r.walk_wait==null?'—':fmt(r.walk_wait)+' s')+'</td><td>'+(r.missing_car+r.missing_walk)+'</td></tr>').join('');reset()}
+for(const t of titles)$('level').add(new Option(t,t));$('level').selectedIndex=1;$('level').onchange=()=>choose(current);
+for(const [k,d] of Object.entries(data)){let b=document.createElement('button');b.dataset.key=k;b.innerHTML='<canvas></canvas>'+d.title;b.onclick=()=>{location.hash=k;choose(k)};$('nav').append(b)}
+function resize(){for(const b of $('nav').children)render(b.firstChild,b.dataset.key,0,true);paint()}
+function toggle(){if(timer)return stop();if(+seek.value>=+seek.max)seek.value=0;$('play').textContent='Pause';timer=setInterval(()=>{seek.value=+seek.value+1;paint();if(+seek.value===+seek.max)stop()},2000/+$('speed').value)}
+$('play').onclick=toggle;$('speed').onchange=()=>{if(timer){stop();toggle()}};seek.oninput=paint;
+function adjust(f,x=0,y=0){const z=Math.max(.65,Math.min(14,zoom*f));dx=x+(dx-x)*z/zoom;dy=y+(dy-y)*z/zoom;zoom=z;paint()}
+$('fit').onclick=reset;$('plus').onclick=()=>adjust(1.4);$('minus').onclick=()=>adjust(1/1.4);
+map.onwheel=e=>{e.preventDefault();adjust(e.deltaY<0?1.18:1/1.18,e.offsetX-map.clientWidth/2,e.offsetY-map.clientHeight/2)};
+map.onpointerdown=e=>{drag=[e.clientX-dx,e.clientY-dy];map.setPointerCapture(e.pointerId)};
+map.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];paint()}};
+map.onlostpointercapture=()=>drag=null;window.onresize=resize;window.onhashchange=()=>choose(Object.hasOwn(data,location.hash.slice(1))?location.hash.slice(1):'bypass');const levelName=new URLSearchParams(location.search).get('trafic');if(titles.includes(levelName))$('level').selectedIndex=titles.indexOf(levelName);window.onhashchange();resize();
+</script></html>

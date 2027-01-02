@@ -1,0 +1,17 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "grid",
+    "cols": 4,
+    "rows": 4,
+    "main_roads": 2,
+    "turning_lanes": true,
+    "max_lanes": 3
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 600,
+    "profile": "steady"
+  }
+}

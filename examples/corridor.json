@@ -1,0 +1,14 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "corridor",
+    "intersections": 6,
+    "main_roads": 1
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 600,
+    "profile": "steady"
+  }
+}

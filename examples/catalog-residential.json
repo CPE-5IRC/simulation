@@ -1,0 +1,27 @@
+{
+  "city": {
+    "seed": 431,
+    "topology": "residential",
+    "pedestrian_crossings": true,
+    "main_roads": 1,
+    "min_road_length": 100,
+    "max_road_length": 180,
+    "intersections": 10,
+    "max_lanes": 1
+  },
+  "traffic": {
+    "seed": 10431,
+    "duration_s": 300,
+    "pedestrians_per_hour": 180,
+    "profile": "steady",
+    "vehicles_per_hour": 576,
+    "pedestrian_bursts": [
+      {
+        "junction": "h1",
+        "start_s": 100,
+        "end_s": 200,
+        "per_hour": 1550
+      }
+    ]
+  }
+}

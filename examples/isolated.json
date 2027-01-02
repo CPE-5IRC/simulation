@@ -1,0 +1,14 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "isolated",
+    "pedestrian_crossings": true,
+    "max_lanes": 1
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 600,
+    "profile": "steady"
+  }
+}

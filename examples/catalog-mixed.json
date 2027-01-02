@@ -1,0 +1,20 @@
+{
+  "city": {
+    "seed": 431,
+    "topology": "mixed",
+    "pedestrian_crossings": true,
+    "main_roads": 1,
+    "min_road_length": 100,
+    "max_road_length": 180,
+    "intersections": 10,
+    "turning_lanes": true
+  },
+  "traffic": {
+    "seed": 10431,
+    "duration_s": 300,
+    "pedestrians_per_hour": 360,
+    "profile": "steady",
+    "vehicles_per_hour": 1550,
+    "axis_share": 0.32
+  }
+}

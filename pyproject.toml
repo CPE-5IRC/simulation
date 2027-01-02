@@ -1,0 +1,18 @@
+[project]
+name = "tempo-simulation"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "eclipse-sumo==1.29.0",
+    "libsumo==1.29.0",
+    "sumo-data==1.29.0",
+    "sumolib==1.29.0",
+    "traci==1.29.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

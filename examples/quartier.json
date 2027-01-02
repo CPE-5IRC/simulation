@@ -1,0 +1,4 @@
+{
+  "city": {"cols": 3, "rows": 2, "irregular": true, "seed": 1},
+  "traffic": {"duration_s": 900, "vehicles_per_hour": 1200, "profile": "peak", "seed": 42}
+}

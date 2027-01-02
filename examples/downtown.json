@@ -1,0 +1,17 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "downtown",
+    "cols": 5,
+    "rows": 4,
+    "signalized_ratio": 0.55,
+    "one_way_ratio": 0.45,
+    "pedestrian_crossings": true
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 600,
+    "profile": "steady"
+  }
+}

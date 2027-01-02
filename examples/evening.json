@@ -1,0 +1,20 @@
+{
+  "city": {
+    "seed": 42,
+    "topology": "irregular",
+    "intersections": 25,
+    "signalized_ratio": 0.75,
+    "one_way_ratio": 0.2,
+    "turning_lanes": true,
+    "max_lanes": 3,
+    "pedestrian_crossings": true
+  },
+  "traffic": {
+    "seed": 15,
+    "duration_s": 900,
+    "vehicles_per_hour": 1200,
+    "profile": "evening",
+    "zone_seed": 42,
+    "pedestrians_per_hour": 360
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "city": {
+    "seed": 431,
+    "topology": "bypass",
+    "pedestrian_crossings": true,
+    "main_roads": 1,
+    "min_road_length": 180,
+    "max_road_length": 250,
+    "interchanges": 3,
+    "max_lanes": 3
+  },
+  "traffic": {
+    "seed": 10431,
+    "duration_s": 300,
+    "pedestrians_per_hour": 360,
+    "profile": "steady",
+    "vehicles_per_hour": 5800,
+    "axis_share": 0.6,
+    "flows": [
+      {
+        "origin": 6,
+        "destination": 2,
+        "share": 0.12,
+        "start_s": 90,
+        "end_s": 210
+      },
+      {
+        "origin": 7,
+        "destination": 3,
+        "share": 0.08,
+        "start_s": 90,
+        "end_s": 210
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "city": {
+    "seed": 431,
+    "topology": "roundabout",
+    "pedestrian_crossings": true,
+    "main_roads": 1,
+    "min_road_length": 50,
+    "max_road_length": 72,
+    "intersections": 5,
+    "max_lanes": 1
+  },
+  "traffic": {
+    "seed": 10431,
+    "duration_s": 300,
+    "pedestrians_per_hour": 360,
+    "profile": "steady",
+    "vehicles_per_hour": 980
+  }
+}

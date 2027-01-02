@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo · Demande par rue</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1260px;padding:3vw;background:#f3f5f8;color:#142845;font:16px/1.45 system-ui}
+header,nav,.time,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:clamp(22px,3vw,34px);margin:4px 0}small,b{font-size:13px;letter-spacing:.04em}
+button,select{border:1px solid #d5deed;background:white;padding:10px;border-radius:9px;color:inherit;font:inherit;cursor:pointer}
+button{color:white;background:#16355b;min-width:100px}nav{margin:18px 0}
+main{display:grid;grid-template-columns:2fr 1fr;gap:18px}article,aside{background:white;border-radius:18px;padding:18px;min-width:0}
+svg{width:100%;height:48vh;min-height:290px;background:#eff3f6;border-radius:10px}polyline{cursor:pointer}
+input{flex:1;accent-color:#137d80;min-width:100px}output{font-variant-numeric:tabular-nums}
+.legend,p{color:#51647b;font-size:14px}.legend{margin:12px 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:5px;margin-right:5px}
+h2{font-size:19px;overflow-wrap:anywhere}dl{font-size:14px}dt{float:left;clear:both}dd{text-align:right;font-weight:650;margin-bottom:12px}hr{border:none;border-top:1px solid #dee5ee}
+@media(max-width:800px){main{grid-template-columns:1fr}select{max-width:100%}}
+</style>
+<header><div><small>TEMPO &nbsp; / &nbsp; EXPÉRIENCE C</small><h1>Où se concentre la demande ?</h1></div><b>25 % GPS · 12,5 % guidage partagé</b></header>
+<nav><select id="city" aria-label="Scénario"></select><select id="layer" aria-label="Mesure">
+<option>Demande estimée</option><option>Demande réelle · SUMO</option><option>Intentions partagées</option>
+<option>Entrées prévues · 60 s</option><option>Entrées réelles · 60 s</option><option>Vitesse GPS / limite</option><option>Tendance estimée · 30 s</option><option>Tendance réelle · 30 s</option></select></nav>
+<main><article><svg id="map" aria-label="Tronçons entre feux"></svg><div class="legend" id="legend"></div>
+<div class="time"><button id="play">Lecture</button><input id="time" type="range" min="0" max="77" value="43" aria-label="Temps"><output id="stamp"></output></div></article>
+<aside><small>TRONÇON SÉLECTIONNÉ</small><h2 id="name"></h2><select id="street" aria-label="Route"></select>
+<dl id="facts"></dl><hr><p id="note"></p>
+<p>Les flèches indiquent le sens de circulation. Sélectionnez une rue pour suivre ses valeurs. Seuls les tronçons reliant deux feux sont représentés.</p></aside></main>
+<p>Estimation par tronçon, toutes voies confondues. Les références SUMO servent uniquement à l’évaluation. Zéro intention reçue ne garantit pas une rue vide.</p>
+<script>
+const data=/*DATA*/[];
+const el=id=>document.getElementById(id),city=el("city"),layer=el("layer"),time=el("time"),street=el("street"),map=el("map");
+const palette=["#b7c8d8","#399f9d","#d3ab32","#e37439","#b62751"];
+data.forEach((v,i)=>city.add(new Option(v.name,i)));city.value="2";
+let c,timer;
+function choose(){
+ c=data[+city.value];street.replaceChildren();c.ids.forEach((v,i)=>street.add(new Option(v,i)));
+ let a=c.values[+time.value].map(r=>r[0]);street.value=String(a.indexOf(Math.max(...a)));
+ const pts=c.lines.flat(),xs=pts.map(p=>p[0]),ys=pts.map(p=>-p[1]),x=Math.min(...xs),y=Math.min(...ys);
+ map.setAttribute("viewBox",[x-12,y-12,Math.max(...xs)-x+24,Math.max(...ys)-y+24].join(" "));draw()
+}
+function draw(){
+ const t=+time.value,m=layer.selectedIndex,k=+street.value,rows=c.values[t],v=rows[k];
+ const colors=m>5?["#c2cbd8","#137d80","#98adbf","#df5b36"]:m===5?["#c2cbd8","#b62751","#dd9632","#23867c"]:palette;
+ const bounds=m>5?[-998,-0.9,1]:m===5?[0,30,70]:m===2?[1,2,4,8]:[1,5,10,20];
+ const labels=m>5?["Inconnu","Baisse ≥ 1","Stable (± 1 exclu)","Hausse ≥ 1"]:m===5?["Inconnu","< 30 %","30 à 69 %","≥ 70 %"]:m===2?["0","1","2–3","4–7","8 +"]:["< 1","1 à < 5","5 à < 10","10 à < 20","20 +"];
+ el("legend").innerHTML=labels.map((s,i)=>'<span><i style="background:'+colors[i]+'"></i>'+s+'</span>').join("");
+ el("stamp").textContent=(30+5*t)+" s";
+ map.innerHTML=c.lines.map((line,i)=>{
+  const color=colors[bounds.filter(b=>rows[i][m]>=b).length],points=line.map(p=>[p[0],-p[1]].join(",")).join(" ");
+  const [x,y]=line.at(-1),[u,w]=line.at(-2),angle=Math.atan2(w-y,x-u)*180/Math.PI;
+  return '<g data-index="'+i+'"><title>'+c.ids[i]+'</title>'+(i===k?'<polyline points="'+points+'" stroke="#0c2343" stroke-width="5.6" fill="none"/>':'')+
+  '<polyline points="'+points+'" stroke="'+color+'" stroke-width="3.1" fill="none"/><path transform="translate('+x+' '+(-y)+') rotate('+angle+')" d="M3 0L-4 -3L-4 3Z" fill="'+color+'"/></g>'
+ }).join("");
+ el("name").textContent=c.ids[k];
+ const names=["Demande estimée","Demande réelle","Intentions reçues","Entrées prévues","Entrées réelles","Vitesse / limite","Téléphones localisés","Variation estimée","Variation réelle"];
+ el("facts").innerHTML=names.map((s,i)=>"<dt>"+s+"</dt><dd>"+(v[i]===-999||(i===5&&v[i]<0)?"—":v[i]+(i===5?" %":""))+"</dd>").join("");
+ el("note").textContent=m<3?"La demande compte les véhicules qui prévoient de passer ici dans leurs trois prochains tronçons. Il peut s’écouler plus d’une minute avant leur arrivée.":m<5?"Les entrées comptent les véhicules qui rejoignent cette rue au cours des 60 secondes suivantes. Un bouchon peut en limiter le nombre.":"Dernière mesure par téléphone depuis moins de 10 s. Le gris indique une absence de données. Un rouge suffit à ralentir la circulation.";
+ if(m>5)el("note").textContent="Variation du nombre de véhicules qui prévoient de passer ici par rapport à 30 s plus tôt. Le modèle estime cette variation séparément. Les données commencent à 60 s.";
+}
+map.onclick=e=>{const g=e.target.closest("g");if(g){street.value=g.dataset.index;draw()}};
+city.onchange=choose;street.onchange=layer.onchange=time.oninput=draw;
+el("play").onclick=()=>{if(timer){clearInterval(timer);timer=null}else timer=setInterval(()=>{time.value=String((+time.value+1)%c.values.length);draw()},550);el("play").textContent=timer?"Pause":"Lecture"};
+choose()
+</script></html>
